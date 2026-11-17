@@ -390,4 +390,13 @@ describe("callAsync", () => {
     expect(timerContext).toBe("A");
     expect(context.tryUse()).toBe(null);
   });
+
+  it("nested callAsync keeps the outer context", async () => {
+    const context = createContext();
+    await context.callAsync("A", () => {
+      context.callAsync("A", () => {});
+      expect(context.tryUse()).toBe("A");
+    });
+    expect(context.tryUse()).toBe(null);
+  });
 });
