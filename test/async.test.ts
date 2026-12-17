@@ -409,4 +409,29 @@ describe("callAsync", () => {
     await _callAsync("B", noop);
     expect(context.tryUse()).toBe(null);
   });
+
+  it("does not restore the instance of a suspended call", async () => {
+    const context = createContext();
+    const a = context.callAsync("A", async () => {
+      await sleep(1);
+      await sleep(5);
+    });
+    await sleep(3);
+    const _callAsync = context.callAsync; // Skip transform
+    const b = _callAsync("B", noop);
+    expect(context.tryUse()).toBe(null);
+    await Promise.all([a, b]);
+  });
+
+  it("nested callAsync that throws keeps the outer context", async () => {
+    const context = createContext();
+    await context.callAsync("A", () => {
+      context
+        .callAsync("B", () => {
+          throw new Error("B");
+        })
+        .catch(noop);
+      expect(context.tryUse()).toBe("A");
+    });
+  });
 });
