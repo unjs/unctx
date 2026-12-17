@@ -394,9 +394,19 @@ describe("callAsync", () => {
   it("nested callAsync keeps the outer context", async () => {
     const context = createContext();
     await context.callAsync("A", () => {
-      context.callAsync("A", () => {});
+      context.callAsync("B", noop);
       expect(context.tryUse()).toBe("A");
     });
+    expect(context.tryUse()).toBe(null);
+  });
+
+  it("does not restore the instance of a finished call", async () => {
+    const context = createContext();
+    await context.callAsync("A", async () => {
+      await sleep(1);
+    });
+    const _callAsync = context.callAsync; // Skip transform
+    await _callAsync("B", noop);
     expect(context.tryUse()).toBe(null);
   });
 });
