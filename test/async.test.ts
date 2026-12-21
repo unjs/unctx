@@ -434,4 +434,16 @@ describe("callAsync", () => {
       expect(context.tryUse()).toBe("A");
     });
   });
+
+  it("does not restore an unset singleton in a nested callAsync", async () => {
+    const context = createContext();
+    await context.callAsync("A", () => {
+      context.set("S", true);
+      context.callAsync("B", () => {
+        context.unset();
+      });
+      expect(context.tryUse()).toBe(null);
+      expect(context.call("C", () => context.use())).toBe("C");
+    });
+  });
 });

@@ -154,7 +154,8 @@ export function createContext<T = any>(
     },
     async callAsync(instance: T, callback) {
       // Outside a running callback, `currentInstance` is left over from a suspended or finished call
-      const previousInstance = callAsyncDepth > 0 ? currentInstance : undefined;
+      const previousInstance =
+        callAsyncDepth > 0 && !isSingleton ? currentInstance : undefined;
       currentInstance = instance;
       const onRestore: OnAsyncRestore = () => {
         currentInstance = instance;
