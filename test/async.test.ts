@@ -447,6 +447,17 @@ describe("callAsync", () => {
     });
   });
 
+  it("does not bring back an unset singleton after a synchronous restore", async () => {
+    const context = createContext();
+    context.set("S");
+    await context.callAsync("B", () => {
+      const [, restore] = executeAsync(async () => {});
+      context.unset();
+      restore();
+    });
+    expect(context.tryUse()).toBe(null);
+  });
+
   it("nested callAsync after an await keeps the outer context", async () => {
     const context = createContext();
     await context.callAsync("A", async () => {

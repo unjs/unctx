@@ -152,7 +152,7 @@ export function createContext<T = any>(
       }
     },
     async callAsync(instance: T, callback) {
-      const previousInstance = isSingleton ? undefined : currentInstance;
+      let previousInstance = isSingleton ? undefined : currentInstance;
       const previousToken = restoreToken;
       currentInstance = instance;
       const onRestore: OnAsyncRestore = () => {
@@ -183,6 +183,8 @@ export function createContext<T = any>(
             // Callback may have restored synchronously. Keep the outer pending unset valid.
             restoreToken = previousToken;
           }
+          // Do not keep the outer instance alive while this call is pending
+          previousInstance = undefined;
         }
         return await r;
       } finally {
