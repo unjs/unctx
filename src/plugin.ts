@@ -1,6 +1,6 @@
 import {
   createUnplugin,
-  type HookFilter,
+  type StringFilter,
   type UnpluginInstance,
 } from "unplugin";
 import {
@@ -14,7 +14,7 @@ export interface UnctxPluginOptions extends TransformerOptions {
   /** Plugin Hook Filter for the transform hook
    * @see https://unplugin.unjs.io/guide/#filters
    */
-  transformFilter?: HookFilter;
+  transformFilter?: { id?: StringFilter; code?: StringFilter };
   /** Function to determine whether a file should be transformed. If possible, use `transformFilter` instead for better performance.  */
   transformInclude?: (id: string) => boolean;
 }
