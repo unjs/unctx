@@ -266,7 +266,7 @@ export function executeAsync<T>(
     restore();
     throw error;
   }
-  if (awaitable && typeof awaitable === "object" && "catch" in awaitable) {
+  if (awaitable && typeof (awaitable as any).then === "function") {
     const source = awaitable;
     // A native promise, as awaiting a subclass takes extra microtasks.
     awaitable = new Promise<T>((resolve, reject) => {

@@ -198,6 +198,29 @@ describe("callAsync", () => {
     expect(context.tryUse()).toBeFalsy();
   });
 
+  it("keeps context in catch after a rejected thenable without catch", async () => {
+    const context = createContext();
+    const thenable = () =>
+      ({
+        // eslint-disable-next-line unicorn/no-thenable
+        then: (_: unknown, reject: (error: Error) => void) =>
+          setTimeout(() => reject(new Error("boom")), 1),
+      }) as unknown as Promise<void>;
+
+    await context.callAsync("A", async () => {
+      await sleep(1);
+      try {
+        await thenable();
+      } catch {
+        expect(context.use()).toBe("A");
+      }
+      expect(context.use()).toBe("A");
+    });
+
+    await sleep(1);
+    expect(context.tryUse()).toBe(null);
+  });
+
   it("keeps context in try/catch/finally after a rejected await", async () => {
     const context = createContext();
     const rejecting = async () => {
