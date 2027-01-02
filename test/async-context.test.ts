@@ -131,6 +131,39 @@ describe("Async context", () => {
     },
   );
 
+  it.skipIf(!gc)(
+    "does not leak the outer instance while a nested callAsync is pending",
+    async () => {
+      const context = createContext<object>();
+      // Held until the end, as it is what keeps the pending calls alive
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+
+      let collected = 0;
+      const total = 20;
+      const registry = new FinalizationRegistry(() => collected++);
+
+      for (let i = 0; i < total; i++) {
+        let outer: object | undefined = { payload: new Uint8Array(1024) };
+        registry.register(outer, i);
+        context.call(outer, () => {
+          context.callAsync({}, () => gate);
+        });
+        outer = undefined; // drop the only strong reference
+      }
+
+      for (let i = 0; i < 12; i++) {
+        gc();
+        await sleep(5);
+      }
+
+      release();
+      expect(collected).toBe(total);
+    },
+  );
+
   it("Context from use match correct context", async () => {
     const context = createContext({
       asyncContext: true,

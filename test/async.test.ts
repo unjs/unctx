@@ -390,4 +390,116 @@ describe("callAsync", () => {
     expect(timerContext).toBe("A");
     expect(context.tryUse()).toBe(null);
   });
+
+  it("nested callAsync keeps the outer context", async () => {
+    const context = createContext();
+    await context.callAsync("A", () => {
+      context.callAsync("B", noop);
+      expect(context.tryUse()).toBe("A");
+    });
+    expect(context.tryUse()).toBe(null);
+  });
+
+  it("does not restore the instance of a finished call", async () => {
+    const context = createContext();
+    await context.callAsync("A", async () => {
+      await sleep(1);
+    });
+    const _callAsync = context.callAsync; // Skip transform
+    await _callAsync("B", noop);
+    expect(context.tryUse()).toBe(null);
+  });
+
+  it("does not restore the instance of a suspended call", async () => {
+    const context = createContext();
+    const a = context.callAsync("A", async () => {
+      await sleep(1);
+      await sleep(5);
+    });
+    await sleep(3);
+    const _callAsync = context.callAsync; // Skip transform
+    const b = _callAsync("B", noop);
+    expect(context.tryUse()).toBe(null);
+    await Promise.all([a, b]);
+  });
+
+  it("nested callAsync that throws keeps the outer context", async () => {
+    const context = createContext();
+    await context.callAsync("A", () => {
+      context
+        .callAsync("B", () => {
+          throw new Error("B");
+        })
+        .catch(noop);
+      expect(context.tryUse()).toBe("A");
+    });
+  });
+
+  it("does not restore an unset singleton in a nested callAsync", async () => {
+    const context = createContext();
+    await context.callAsync("A", () => {
+      context.set("S", true);
+      context.callAsync("B", () => {
+        context.unset();
+      });
+      expect(context.tryUse()).toBe(null);
+      expect(context.call("C", () => context.use())).toBe("C");
+    });
+  });
+
+  it("does not bring back an unset singleton after a synchronous restore", async () => {
+    const context = createContext();
+    context.set("S");
+    await context.callAsync("B", () => {
+      const [, restore] = executeAsync(async () => {});
+      context.unset();
+      restore();
+    });
+    expect(context.tryUse()).toBe(null);
+  });
+
+  it("nested callAsync after an await keeps the outer context", async () => {
+    const context = createContext();
+    await context.callAsync("A", async () => {
+      await sleep(1);
+      context.callAsync("B", noop);
+      expect(context.tryUse()).toBe("A");
+      const inner = context.callAsync("C", async () => {
+        await sleep(1);
+        expect(context.tryUse()).toBe("C");
+      });
+      expect(context.tryUse()).toBe("A");
+      await inner;
+      expect(context.tryUse()).toBe("A");
+    });
+    await sleep(1);
+    expect(context.tryUse()).toBe(null);
+  });
+
+  it("callAsync nested in call keeps the outer context", () => {
+    const context = createContext();
+    context.call("A", () => {
+      context.callAsync("B", noop);
+      expect(context.tryUse()).toBe("A");
+    });
+    expect(context.tryUse()).toBe(null);
+  });
+
+  it("unsets context after a nested callAsync restores synchronously", async () => {
+    const context = createContext();
+    const throwSync = () => {
+      throw new Error("sync");
+    };
+    await context.callAsync("A", async () => {
+      await sleep(1);
+      context
+        .callAsync("B", async () => {
+          await throwSync();
+        })
+        .catch(noop);
+      expect(context.tryUse()).toBe("A");
+    });
+    await sleep(1);
+    expect(context.tryUse()).toBe(null);
+  });
 });

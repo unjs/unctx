@@ -72,7 +72,7 @@ export function createContext<T = any>(
 ): UseContext<T> {
   let currentInstance: T | undefined;
   let isSingleton = false;
-  let restoreVersion = 0;
+  let restoreToken = {}; // Identifies the latest restore, which owns the pending unset
 
   const checkConflict = (instance: T | undefined) => {
     if (currentInstance && currentInstance !== instance) {
@@ -152,14 +152,16 @@ export function createContext<T = any>(
       }
     },
     async callAsync(instance: T, callback) {
+      let previousInstance = isSingleton ? undefined : currentInstance;
+      const previousToken = restoreToken;
       currentInstance = instance;
       const onRestore: OnAsyncRestore = () => {
         currentInstance = instance;
-        const version = ++restoreVersion;
+        const token = (restoreToken = {});
         // Clear after the current sync continuation has finished running.
         queueMicrotask(() => {
           if (
-            version === restoreVersion &&
+            token === restoreToken &&
             currentInstance === instance &&
             !isSingleton
           ) {
@@ -177,8 +179,12 @@ export function createContext<T = any>(
           r = als ? als.run(_wrapInstance(instance), callback) : callback();
         } finally {
           if (!isSingleton && currentInstance === instance) {
-            currentInstance = undefined;
+            currentInstance = previousInstance;
+            // Callback may have restored synchronously. Keep the outer pending unset valid.
+            restoreToken = previousToken;
           }
+          // Do not keep the outer instance alive while this call is pending
+          previousInstance = undefined;
         }
         return await r;
       } finally {
