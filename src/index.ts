@@ -72,6 +72,7 @@ export function createContext<T = any>(
 ): UseContext<T> {
   let currentInstance: T | undefined;
   let isSingleton = false;
+  let restoreVersion = 0;
 
   const checkConflict = (instance: T | undefined) => {
     if (currentInstance && currentInstance !== instance) {
@@ -140,12 +141,13 @@ export function createContext<T = any>(
     },
     call: (instance: T, callback) => {
       checkConflict(instance);
+      const previousInstance = currentInstance;
       currentInstance = instance;
       try {
         return als ? als.run(_wrapInstance(instance), callback) : callback();
       } finally {
-        if (!isSingleton) {
-          currentInstance = undefined;
+        if (!isSingleton && currentInstance === instance) {
+          currentInstance = previousInstance;
         }
       }
     },
@@ -153,14 +155,29 @@ export function createContext<T = any>(
       currentInstance = instance;
       const onRestore: OnAsyncRestore = () => {
         currentInstance = instance;
+        const version = ++restoreVersion;
+        // Clear after the current sync continuation has finished running.
+        queueMicrotask(() => {
+          if (
+            version === restoreVersion &&
+            currentInstance === instance &&
+            !isSingleton
+          ) {
+            currentInstance = undefined;
+          }
+        });
       };
       const onLeave: OnAsyncLeave = () =>
         currentInstance === instance ? onRestore : undefined;
       asyncHandlers.add(onLeave);
       try {
-        const r = als ? als.run(_wrapInstance(instance), callback) : callback();
-        if (!isSingleton) {
-          currentInstance = undefined;
+        let r;
+        try {
+          r = als ? als.run(_wrapInstance(instance), callback) : callback();
+        } finally {
+          if (!isSingleton && currentInstance === instance) {
+            currentInstance = undefined;
+          }
         }
         return await r;
       } finally {
@@ -242,11 +259,23 @@ export function executeAsync<T>(
       restore();
     }
   };
-  let awaitable = function_();
+  let awaitable: Promise<T>;
+  try {
+    awaitable = function_();
+  } catch (error) {
+    restore();
+    throw error;
+  }
   if (awaitable && typeof awaitable === "object" && "catch" in awaitable) {
-    awaitable = awaitable.catch((error) => {
-      restore();
-      throw error;
+    const source = awaitable;
+    // A native promise, as awaiting a subclass takes extra microtasks.
+    awaitable = new Promise<T>((resolve, reject) => {
+      source.then(resolve, (error) => {
+        // Restore in a microtask so it runs before the caller's continuation
+        // but after any unset queued by an earlier restore.
+        queueMicrotask(restore);
+        reject(error);
+      });
     });
   }
   return [awaitable, restore];
