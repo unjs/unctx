@@ -446,4 +446,49 @@ describe("callAsync", () => {
       expect(context.call("C", () => context.use())).toBe("C");
     });
   });
+
+  it("nested callAsync after an await keeps the outer context", async () => {
+    const context = createContext();
+    await context.callAsync("A", async () => {
+      await sleep(1);
+      context.callAsync("B", noop);
+      expect(context.tryUse()).toBe("A");
+      const inner = context.callAsync("C", async () => {
+        await sleep(1);
+        expect(context.tryUse()).toBe("C");
+      });
+      expect(context.tryUse()).toBe("A");
+      await inner;
+      expect(context.tryUse()).toBe("A");
+    });
+    await sleep(1);
+    expect(context.tryUse()).toBe(null);
+  });
+
+  it("callAsync nested in call keeps the outer context", () => {
+    const context = createContext();
+    context.call("A", () => {
+      context.callAsync("B", noop);
+      expect(context.tryUse()).toBe("A");
+    });
+    expect(context.tryUse()).toBe(null);
+  });
+
+  it("unsets context after a nested callAsync restores synchronously", async () => {
+    const context = createContext();
+    const throwSync = () => {
+      throw new Error("sync");
+    };
+    await context.callAsync("A", async () => {
+      await sleep(1);
+      context
+        .callAsync("B", async () => {
+          await throwSync();
+        })
+        .catch(noop);
+      expect(context.tryUse()).toBe("A");
+    });
+    await sleep(1);
+    expect(context.tryUse()).toBe(null);
+  });
 });
