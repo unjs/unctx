@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## v2.5.1
+
+[compare changes](https://github.com/unjs/unctx/compare/v2.5.0...v2.5.1)
+
+### 🩹 Fixes
+
+- Unset context once a restored function continues ([#162](https://github.com/unjs/unctx/pull/162))
+
+### 🏡 Chore
+
+- Update deps and release with `2x` tag ([48b9517](https://github.com/unjs/unctx/commit/48b9517))
+
+### 🤖 CI
+
+- Run for 2.x branch ([cecda3f](https://github.com/unjs/unctx/commit/cecda3f))
+
+### ❤️ Contributors
+
+- Daniel Roe ([@danielroe](https://github.com/danielroe))
+- Pooya Parsa ([@pi0](https://github.com/pi0))
+
 ## v2.5.0
 
 [compare changes](https://github.com/unjs/unctx/compare/v2.4.1...v2.5.0)
