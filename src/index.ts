@@ -153,7 +153,8 @@ export function createContext<T = any>(
       }
     },
     async callAsync(instance: T, callback) {
-      // Outside a running callback, `currentInstance` is left over from a suspended or finished call
+      // Only restore inside a running callback. After an await, `currentInstance` belongs to a
+      // resumed call and restoring it could outlive the microtask that clears it.
       const previousInstance =
         callAsyncDepth > 0 && !isSingleton ? currentInstance : undefined;
       currentInstance = instance;
